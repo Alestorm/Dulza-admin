@@ -1,0 +1,155 @@
+ESPECIFICACIONES DEL PROYECTO: DULZA OPS (PWA) - V2
+===================================================
+
+1. VISION GENERAL Y RESTRICCIONES
+---------------------------------
+- Objetivo: Aplicacion web progresiva (PWA) de uso exclusivamente interno para gestionar ordenes (al paso y por encargo), catalogo de productos y contabilidad basica diaria/mensual de Dulza - Alma Pastelera.
+- Stack tecnologico:
+  * Frontend: React + TypeScript + Vite (con pnpm como gestor de paquetes).
+  * PWA / Offline: vite-plugin-pwa (Service Worker con cacheo de assets para uso offline total).
+  * Persistencia local: IndexedDB (recomendado usar Dexie.js) + navigator.storage.persist() al iniciar.
+  * Despliegue: Estatico con HTTPS (ej. Vercel).
+- Restricciones estrictas (fuera de alcance en v1):
+  * Sin backend ni base de datos en la nube.
+  * Sin conexion a pasarelas de pago, bancos, webhooks ni APIs externas (los pagos por QR Simple se verifican manualmente en la app bancaria).
+  * Sin interfaz para clientes finales.
+  * Sin sincronizacion automatica multi-dispositivo (1 dispositivo principal como fuente de verdad).
+  * Sin mesas, cuentas divididas, escandallos/recetas ni control de stock en cascada.
+  * Sin tabla separada de ingredientes/insumos (los ingredientes se documentan como texto en description; el costeo/stock por ingrediente queda para v2).
+
+
+2. ARQUITECTURA DE MODULOS (4 VISTAS PRINCIPALES)
+------------------------------------------------
+Navegacion con barra de pestanas simple (inferior en movil, superior/lateral en tablet):
+  1. Caja / Nueva Orden (pantalla inicial)
+  2. Ordenes (gestion de pendientes y entregas)
+  3. Menu (CRUD de productos y enabled/disabled)
+  4. Contabilidad y Respaldo (dia, mes, gastos y exportacion .json / .csv)
+
+
+3. REQUERIMIENTOS FUNCIONALES
+-----------------------------
+
+3.1. Modulo Menu (CRUD de productos)
+- Categorias fijas: salados, dulces, calientes, frios, pasteleria.
+- Carga inicial (seed): Precargar los 28 productos de seedMenu.ts (basado en MENU DULZA V1_2) si la base de datos local esta vacia.
+- Operaciones:
+  * Crear / Editar: Nombre, categoria, precio en Bs, description (opcional), modifiers (lista simple opcional) y requiresNote (opcional, ej. sabor de jugo del dia).
+  * Toggle enabled / disabled: Oculta rapidamente productos sin disponibilidad del dia sin perder su configuracion.
+  * Baja logica (isArchived: true): En lugar de borrar registros fisicamente, archivar oculta el producto de Caja y Menu activo, preservando la integridad del historial.
+- Regla: No se almacenan imagenes subidas por el usuario en IndexedDB para mantener la app ligera y el respaldo .json pequeno.
+
+3.2. Modulo Caja (Creacion de orden, calculo en vivo y cobro)
+- Grilla tactil: Muestra unicamente productos con enabled === true y isArchived === false, filtrables por las 5 categorias.
+- Carrito reactivo en tiempo real:
+  * Cada linea calcula subtotalBs = unitPriceSnapshot * quantity.
+  * totalBs se recalcula al instante al agregar, quitar, cambiar cantidades (+ / -) o elegir modificadores.
+  * Si el producto tiene requiresNote === true, sugerir ingresar el sabor/detalle (ej. jugos).
+- Acciones de cierre de orden:
+  * Cobrar ahora: Precarga amountBs = totalBs, permite elegir efectivo (con calculadora rapida de vuelto: montoRecibido - totalBs) o qr, guarda PaymentEntry y marca paymentStatus = 'paid'.
+  * Guardar como pendiente: Persiste totalBs actual, paidBs (0 o sena abonada) y calcula saldoBs = Math.max(0, totalBs - paidBs).
+
+3.3. Modulo Ordenes (Bandeja de pendientes y entregas)
+- Entidad unificada: Tanto una venta al paso como un encargo por WhatsApp son una Orden.
+- Dos estados independientes:
+  * paymentStatus: 'pending' | 'partial' | 'paid' (Pendiente | Sena | Pagado).
+  * fulfillmentStatus: 'preparing' | 'ready' | 'delivered' (En preparacion | Listo | Entregado).
+- Vista por defecto ("Activas"): Lista compacta de tarjetas con todo lo que no este 'paid' Y 'delivered' a la vez.
+  * Ordenamiento: Primero dueDate vencida o de hoy, luego mostrador sin pagar y al final encargos futuros.
+  * Encabezado de tarjeta: codigo (#001), cliente/referencia (o "Mostrador"), dueDate si aplica y badges de Pago y Entrega.
+  * Cuerpo minimo: resumen de items, Total Bs, Pagado Bs y Saldo Bs destacado si falta cobrar.
+  * Acciones directas:
+    - Registrar abono / Liquidar saldo (modal corto con monto, metodo y fecha real del pago).
+    - Avanzar entrega en un toque (En preparacion -> Listo -> Entregado).
+    - Editar orden (reabre el editor para sumar/quitar productos; recalcula totalBs y reevalua paymentStatus automaticamente).
+    - Boton WhatsApp (wa.me) visible solo si hay telefono cargado, con mensaje prearmado.
+- Filtros rapidos: Activas, Hoy, Pagadas y Entregadas.
+
+3.4. Modulo Contabilidad Basica y Respaldo
+- Registro de Gastos: Formulario corto (fecha, concepto, monto en Bs, metodo efectivo / qr).
+- Desglose por Dia:
+  * Total cobrado en el dia (efectivo vs qr).
+  * Saldo por cobrar de ordenes activas con fecha del dia.
+  * Total de gastos del dia y Neto de caja (cobrado - gastos).
+  * Ranking simple de productos mas vendidos.
+- Desglose por Mes:
+  * Selector de mes/ano (YYYY-MM).
+  * Resumen mensual: total cobrado (efectivo vs qr), total de gastos, neto operativo y tabla diaria de ingresos/egresos.
+- Criterio de fecha para pagos: Cada abono (sena o saldo final) guarda su propia fecha (payments[]) para que la caja diaria y mensual reflejen el dinero que realmente entro en ese periodo.
+- Respaldo manual:
+  * Exportar JSON: Descarga la base completa (products, orders, expenses).
+  * Importar JSON: Restaura o fusiona un respaldo previo con validacion de esquema basica.
+  * Exportar CSV: ordenes.csv y gastos.csv listos para Excel o Google Sheets.
+
+
+4. MODELO DE DATOS (TYPESCRIPT / INDEXEDDB)
+------------------------------------------
+type CategoryId = 'salados' | 'dulces' | 'calientes' | 'frios' | 'pasteleria';
+type PaymentMethod = 'efectivo' | 'qr';
+type PaymentStatus = 'pending' | 'partial' | 'paid';
+type FulfillmentStatus = 'preparing' | 'ready' | 'delivered';
+
+interface Product {
+  id: string;
+  name: string;
+  category: CategoryId;
+  priceBs: number;
+  description?: string;   // referencia rapida de ingredientes/preparacion
+  modifiers?: string[];   // ej: ["Con mostaza dijon", "Sin mostaza dijon"]
+  requiresNote?: boolean; // ej: Jugos de fruta ("Consultar sabores disponibles")
+  enabled: boolean;       // toggle rapido de disponibilidad
+  isArchived: boolean;    // baja logica (nunca DELETE fisico)
+  createdAt: string;      // ISO string
+  updatedAt: string;
+}
+
+interface OrderItem {
+  productId: string;
+  nameSnapshot: string;      // protege el historial si luego editas el producto
+  unitPriceSnapshot: number; // precio cobrado en el momento
+  quantity: number;
+  selectedModifier?: string;
+  note?: string;
+}
+
+interface PaymentEntry {
+  id: string;
+  amountBs: number;
+  method: PaymentMethod;
+  paidAt: string; // ISO string (define a que dia/mes entra el dinero)
+}
+
+interface Order {
+  id: string;
+  code: string; // ej: "#001"
+  customerName?: string;
+  customerPhone?: string;
+  dueDate?: string; // ISO date para encargos
+  items: OrderItem[];
+  totalBs: number;
+  payments: PaymentEntry[];
+  paidBs: number; // suma de payments
+  paymentStatus: PaymentStatus;
+  fulfillmentStatus: FulfillmentStatus;
+  note?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface Expense {
+  id: string;
+  concept: string;
+  amountBs: number;
+  method: PaymentMethod;
+  date: string; // YYYY-MM-DD
+  createdAt: string;
+}
+
+
+5. ORDEN DE IMPLEMENTACION SUGERIDO
+-----------------------------------
+1. Base: Proyecto Vite + React + TypeScript + vite-plugin-pwa, configuracion de Dexie.js con el seed de los 28 productos (seedMenu.ts).
+2. Fase 1 (Menu + Caja): CRUD de productos con enabled / isArchived, grilla tactil, carrito reactivo y cobro rapido (Efectivo con vuelto / QR).
+3. Fase 2 (Ordenes): Bandeja de activas, edicion con recalculo de total/saldo, abonos parciales (payments[]) y enlace wa.me.
+4. Fase 3 (Contabilidad + Respaldo): CRUD de gastos, vistas calculadas de Dia y Mes y exportacion/importacion .json + .csv.
+5. Futuro (v2, opcional): Tabla separada de Ingredientes/Insumos para costeo y descuento de stock por receta.

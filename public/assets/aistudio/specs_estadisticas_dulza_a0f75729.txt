@@ -1,0 +1,48 @@
+SPECS: MODULO DE ESTADISTICAS (DULZA OPS)
+=========================================
+
+REGLAS GENERALES
+- Stack: React + TypeScript + Vite (client-side, sin backend).
+- SIN librerias de graficos (todo con SVG puro + CSS transitions + React state).
+- Soporte tactil (click/tap y hover) y prefers-reduced-motion.
+- Paleta Dulza:
+  * Fondo/Tarjetas: #FAF6F1 / #FFFFFF (borde #E8DCCE)
+  * Ingresos: #8C6239 -> #C8A98A
+  * Gastos: #D97757 -> #F0B6A3
+  * Efectivo: #6B8E6B | QR Simple: #8C6239
+  * Texto: #3E3228 / #7A6A58
+
+LOGICA DE CALCULO (funciones puras)
+- Ingresos cobrados: agrupar por PaymentEntry.paidAt (NO por Order.createdAt).
+- Por cobrar: sumar max(0, totalBs - paidBs) en ordenes con paymentStatus !== 'paid'.
+- Neto: Total Cobrado - Total Gastos.
+- Top 5: agrupar OrderItem por nameSnapshot, sumar quantity y ordenar desc.
+
+COMPONENTES REQUERIDOS
+1. Selector y KPIs (StatsView.tsx):
+   - Toggle Dia (YYYY-MM-DD) | Mes (YYYY-MM).
+   - 4 tarjetas: Cobrado (Bs), Gastos (Bs), Neto (Bs), Por cobrar (Bs).
+
+2. DailyBarsChart.tsx (Barras agrupadas SVG):
+   - Ingresos vs. Gastos por dia (scroll horizontal en movil).
+   - Degradados linearGradient y esquinas redondeadas (rx=6).
+   - Animacion: scaleY(0 -> 1) con transform-origin: bottom y stagger leve.
+   - Al tocar/clicar un dia: resaltar y mostrar resumen exacto (fecha, cobrado, gastos, neto).
+
+3. PaymentSplitDonut.tsx (Dona SVG):
+   - Proporcion Efectivo vs. QR Simple.
+   - Animacion con stroke-dasharray / stroke-dashoffset.
+   - Total cobrado en el centro y leyenda con Bs y %.
+   - Estado vacio si el total es 0.
+
+4. TopProductsChart.tsx (Barras horizontales):
+   - Ranking #1 a #5 de productos mas vendidos.
+   - Animacion scaleX/width con degradado suave.
+   - Mostrar nombre, unidades (u.) y monto en Bs.
+
+ARCHIVOS A GENERAR
+- src/features/stats/statsUtils.ts
+- src/features/stats/DailyBarsChart.tsx
+- src/features/stats/PaymentSplitDonut.tsx
+- src/features/stats/TopProductsChart.tsx
+- src/features/stats/StatsView.tsx

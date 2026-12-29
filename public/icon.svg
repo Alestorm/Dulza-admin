@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" rx="96" fill="#F9EBE1"/>
+  <rect x="24" y="24" width="464" height="464" rx="76" fill="none" stroke="#E4CBB7" stroke-width="6"/>
+  <!-- Dulza frosting swirl emblem -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M268 104 C284 128, 286 156, 256 172 C226 188, 206 204, 214 228" stroke="#593D26" stroke-width="18"/>
+    <path d="M168 268 C196 226, 276 206, 336 232 C356 241, 354 268, 330 278 C274 300, 174 294, 152 324 C138 344, 166 368, 218 370 C278 372, 344 352, 366 330" stroke="#B8522A" stroke-width="18"/>
+    <path d="M196 240 C228 214, 278 206, 306 218" stroke="#D5B293" stroke-width="12"/>
+  </g>
+  <text x="256" y="438" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="68" font-weight="600" fill="#593D26" letter-spacing="4">Dulza</text>
+</svg>

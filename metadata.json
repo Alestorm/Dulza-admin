@@ -1,0 +1,6 @@
+{
+  "name": "Dulza Ops",
+  "description": "Gestión interna offline de caja, órdenes, menú y contabilidad básica para Dulza - Alma Pastelera.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
